@@ -1,4 +1,4 @@
-import { IsBoolean, IsNotEmpty, IsString, Matches } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsString, Matches, MaxLength } from 'class-validator';
 
 export class LoginWithSmsCodeDto {
   @IsString()
@@ -15,4 +15,10 @@ export class LoginWithSmsCodeDto {
 
   @IsBoolean()
   agreedToTerms!: boolean;
+
+  /** wx.login 返回的 code，用来换当前小程序用户的 openid。 */
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(128)
+  wechatLoginCode!: string;
 }

@@ -86,4 +86,41 @@ describe('WechatPhoneService', () => {
 
     await expect(service.resolvePhoneNumber('bad-code')).rejects.toBeInstanceOf(BusinessException);
   });
+
+  it('exchanges wx.login code for an openid and drops session_key', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      jsonResponse({ openid: 'openid-1', session_key: 'secret-session' }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new WechatPhoneService(createConfigServiceMock());
+    await expect(service.resolveOpenId('js-code')).resolves.toBe('openid-1');
+    expect(JSON.stringify(fetchMock.mock.calls)).not.toContain('session_key');
+  });
+
+  it('throws WECHAT_OPENID_FAILED when jscode2session fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(jsonResponse({ errcode: 40029, errmsg: 'invalid code' })),
+    );
+    const service = new WechatPhoneService(createConfigServiceMock());
+    await expect(service.resolveOpenId('bad-code')).rejects.toMatchObject({
+      code: AuthErrorCode.WECHAT_OPENID_FAILED,
+    });
+  });
+
+  it('throws WECHAT_OPENID_FAILED when openid is missing or longer than 64 characters', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ openid: '' }))
+      .mockResolvedValueOnce(jsonResponse({ openid: 'x'.repeat(65) }));
+    vi.stubGlobal('fetch', fetchMock);
+    const service = new WechatPhoneService(createConfigServiceMock());
+    await expect(service.resolveOpenId('empty')).rejects.toMatchObject({
+      code: AuthErrorCode.WECHAT_OPENID_FAILED,
+    });
+    await expect(service.resolveOpenId('too-long')).rejects.toMatchObject({
+      code: AuthErrorCode.WECHAT_OPENID_FAILED,
+    });
+  });
 });

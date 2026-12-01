@@ -62,7 +62,7 @@ describe('customer-phone-auth (e2e)', () => {
   function login(phoneNumber: string, code: string, agreedToTerms = true) {
     return request(app.getHttpServer())
       .post('/customer/auth/login/sms')
-      .send({ countryCode: COUNTRY_CODE, phoneNumber, code, agreedToTerms });
+      .send({ countryCode: COUNTRY_CODE, phoneNumber, code, agreedToTerms, wechatLoginCode: phoneNumber });
   }
 
   it('新手机号凭验证码登录即完成注册', async () => {
@@ -82,6 +82,11 @@ describe('customer-phone-auth (e2e)', () => {
     });
     expect(typeof loginResponse.body.data.accessToken).toBe('string');
     expect(typeof loginResponse.body.data.refreshToken).toBe('string');
+    expect(JSON.stringify(loginResponse.body)).not.toContain('openid');
+    const saved = await prisma.account.findUniqueOrThrow({
+      where: { countryCode_phoneNumber: { countryCode: COUNTRY_CODE, phoneNumber } },
+    });
+    expect(saved.wechatOpenId).toBe(`openid-${phoneNumber}`);
   });
 
   it('已有账号凭验证码登录（同一手机号第二次登录识别为同一账号）', async () => {
@@ -188,7 +193,7 @@ describe('customer-phone-auth (e2e)', () => {
       .send({ countryCode: '+853', phoneNumber: SAME_DIGITS });
     const macauLogin = await request(app.getHttpServer())
       .post('/customer/auth/login/sms')
-      .send({ countryCode: '+853', phoneNumber: SAME_DIGITS, code: '999999', agreedToTerms: true });
+      .send({ countryCode: '+853', phoneNumber: SAME_DIGITS, code: '999999', agreedToTerms: true, wechatLoginCode: `macau-${SAME_DIGITS}` });
     expect(macauLogin.body.data.account.isNewAccount).toBe(true);
 
     await request(app.getHttpServer())
@@ -196,7 +201,7 @@ describe('customer-phone-auth (e2e)', () => {
       .send({ countryCode: '+65', phoneNumber: SAME_DIGITS });
     const singaporeLogin = await request(app.getHttpServer())
       .post('/customer/auth/login/sms')
-      .send({ countryCode: '+65', phoneNumber: SAME_DIGITS, code: '999999', agreedToTerms: true });
+      .send({ countryCode: '+65', phoneNumber: SAME_DIGITS, code: '999999', agreedToTerms: true, wechatLoginCode: `singapore-${SAME_DIGITS}` });
 
     expect(singaporeLogin.body.data.account.isNewAccount).toBe(true);
     expect(singaporeLogin.body.data.account.id).not.toBe(macauLogin.body.data.account.id);
@@ -217,9 +222,35 @@ describe('customer-phone-auth (e2e)', () => {
   it('微信一键登录：code 无效时返回 WECHAT_PHONE_AUTH_FAILED', async () => {
     const response = await request(app.getHttpServer())
       .post('/customer/auth/login/wechat-phone')
-      .send({ code: 'not-a-real-wechat-code', agreedToTerms: true });
+      .send({ code: 'not-a-real-wechat-code', agreedToTerms: true, wechatLoginCode: 'unused-login-code' });
 
     expect(response.status).toBe(400);
     expect(response.body.code).toBe(20008); // WECHAT_PHONE_AUTH_FAILED
+  });
+
+  it('拿不到 openid 时不登录，验证码仍可再用', async () => {
+    const phoneNumber = '13900001009';
+    await sendCode(phoneNumber);
+
+    const failed = await request(app.getHttpServer())
+      .post('/customer/auth/login/sms')
+      .send({
+        countryCode: COUNTRY_CODE,
+        phoneNumber,
+        code: '999999',
+        agreedToTerms: true,
+        wechatLoginCode: 'invalid-openid-code',
+      });
+    expect(failed.status).toBe(400);
+    expect(failed.body.code).toBe(20009);
+    expect(
+      await prisma.account.findUnique({
+        where: { countryCode_phoneNumber: { countryCode: COUNTRY_CODE, phoneNumber } },
+      }),
+    ).toBeNull();
+
+    const loginResponse = await login(phoneNumber, '999999');
+    expect(loginResponse.status).toBe(200);
+    expect(loginResponse.body.data.account.isNewAccount).toBe(true);
   });
 });

@@ -6,6 +6,7 @@ src/generated
 .env
 .env.*
 !.env.example
+secrets
 *.log
 coverage
 .vscode

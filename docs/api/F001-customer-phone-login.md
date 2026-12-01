@@ -91,6 +91,7 @@ Public
 | phoneNumber | string | Yes | 手机号（不含区号，纯数字） |
 | code | string | Yes | 6 位数字验证码 |
 | agreedToTerms | boolean | Yes | 是否已勾选同意《用户协议》《隐私政策》；为 `false` 时拒绝登录 |
+| wechatLoginCode | string | Yes | `wx.login` 返回的 code。服务端先用它换 openid，再核销验证码。缺失是 `10400` |
 
 ### Response
 
@@ -122,12 +123,14 @@ Public
 | 20005 | 400 | 验证码错误 |
 | 20006 | 400 | 验证码连续输错 5 次已失效，需重新获取 |
 | 20007 | 400 | 未同意《用户协议》《隐私政策》 |
+| 20009 | 400 | `wx.login` code 无效，或微信没有返回 openid。不发登录态，不新建账号，验证码尚未核销 |
 
 ### Business Rules
 
 - 「区号+手机号」是账号唯一标识；同一组合无论通过哪种方式登录，始终对应同一账号。
 - 不同区号下数字相同的手机号视为不同账号。
 - 新手机号首次登录即自动创建账号，直接返回登录态，不强制要求补全昵称/头像。
+- 登录成功后把 openid 写到账号上。响应、个人资料和管理端会员接口都不返回 openid。
 - `accessToken` 有效期 `JWT_ACCESS_TOKEN_TTL`（默认 15m），`refreshToken` 有效期 `JWT_REFRESH_TOKEN_TTL`（默认 30d）；均为无状态 JWT，当前不支持服务端主动吊销。
 
 ---
@@ -157,6 +160,7 @@ Public
 | Field | Type | Required | Description |
 |---|---|---|---|
 | code | string | Yes | `wx.getPhoneNumber` 回调返回的 `code`，一次性、短时效 |
+| wechatLoginCode | string | Yes | `wx.login` 返回的 code，用来换 openid。不是上面的手机号 code |
 | agreedToTerms | boolean | Yes | 是否已勾选同意《用户协议》《隐私政策》；为 `false` 时拒绝登录 |
 
 ### Response
@@ -169,6 +173,7 @@ Public
 |---|---|---|
 | 20007 | 400 | 未同意《用户协议》《隐私政策》 |
 | 20008 | 400 | 微信侧 code 换手机号失败（code 无效/过期，或微信接口异常） |
+| 20009 | 400 | 手机号已经换到，但 `wx.login` code 换 openid 失败。不发登录态 |
 
 ### Business Rules
 

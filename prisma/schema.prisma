@@ -23,6 +23,8 @@ model Account {
   id            String        @id @default(uuid())
   countryCode   String        @map("country_code")
   phoneNumber   String        @map("phone_number")
+  /// 当前小程序用户的 openid。只在登录成功时写入，不回给客户端。
+  wechatOpenId  String?       @unique @map("wechat_openid") @db.VarChar(64)
   nickname      String?
   avatarUrl     String?       @map("avatar_url")
   status        AccountStatus @default(ACTIVE)
@@ -41,6 +43,10 @@ model Account {
   livingDaysLedgerEntries LivingDaysLedgerEntry[]
   exchangesAsGuest        LivingExchange[]             @relation("ExchangeGuest")
   exchangesAsHost         LivingExchange[]             @relation("ExchangeHost")
+  homeListings            HomeListing[]
+  homeListingPhotos       HomeListingPhoto[]
+  listingApplications     ListingApplication[]         @relation("ListingApplicationGuest")
+  payments                Payment[]
 
   @@unique([countryCode, phoneNumber], map: "uq_account_country_phone")
   @@map("accounts")
@@ -270,4 +276,195 @@ model PhoneVerificationCode {
 
   @@index([countryCode, phoneNumber, createdAt])
   @@map("phone_verification_codes")
+}
+
+/// add-admin-console。与会员账号分开。初始账号的部分唯一索引写在 migration SQL 里。
+enum AdminOperatorStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum AdminMenu {
+  MEMBERS
+  LISTINGS
+  SETTINGS
+}
+
+model AdminOperator {
+  id             String              @id @default(uuid())
+  loginName      String              @unique @map("login_name") @db.VarChar(32)
+  passwordHash   String              @map("password_hash")
+  status         AdminOperatorStatus @default(ACTIVE)
+  menus          AdminMenu[]         @default([])
+  isBootstrap    Boolean             @default(false) @map("is_bootstrap")
+  /// 禁用或重置密码时加 1。Access Token 的 sv 对不上就拒绝。
+  sessionVersion Int                 @default(0) @map("session_version")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  @@map("admin_operators")
+}
+
+/// add-home-listing-publish，状态由 add-admin-console 一次建成四个值。
+enum HomeListingStatus {
+  UNDER_REVIEW
+  ONLINE
+  UNLISTED
+  REJECTED
+}
+
+enum HomeListingType {
+  ENTIRE_PLACE
+  PRIVATE_ROOM
+  SHARED_SPACE
+}
+
+enum HomeAmenity {
+  WIFI
+  KITCHEN
+  WASHING_MACHINE
+  AIR_CONDITIONING
+  PARKING
+  TV
+  HEATING
+  HOT_WATER
+}
+
+enum HomeProhibition {
+  NO_SMOKING
+  NO_PETS
+  NO_PARTIES
+}
+
+model HomeListing {
+  id               String            @id @default(uuid())
+  accountId        String            @map("account_id")
+  status           HomeListingStatus @default(UNDER_REVIEW)
+  name             String            @db.VarChar(80)
+  placeName        String?           @map("place_name") @db.VarChar(100)
+  latitude         Decimal           @db.Decimal(9, 6)
+  longitude        Decimal           @db.Decimal(10, 6)
+  addressLine      String            @map("address_line") @db.VarChar(200)
+  homeType         HomeListingType   @map("home_type")
+  areaSquareMeters Decimal?          @map("area_square_meters") @db.Decimal(8, 2)
+  bedroomCount     Int               @map("bedroom_count")
+  bedCount         Int               @map("bed_count")
+  guestCapacity    Int               @map("guest_capacity")
+  checkInTime      String            @map("check_in_time") @db.VarChar(5)
+  checkOutTime     String            @map("check_out_time") @db.VarChar(5)
+  minNights        Int               @map("min_nights")
+  maxNights        Int               @map("max_nights")
+  cleaningNotes    String            @map("cleaning_notes") @db.VarChar(1000)
+  amenities        HomeAmenity[]     @default([])
+  prohibitions     HomeProhibition[] @default([])
+  rejectionReason  String?           @map("rejection_reason") @db.VarChar(500)
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+
+  account      Account                @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  photos       HomeListingPhoto[]
+  stayRanges   HomeListingStayRange[]
+  applications ListingApplication[]
+
+  @@index([accountId])
+  @@index([status, createdAt])
+  @@map("home_listings")
+}
+
+model HomeListingPhoto {
+  id          String   @id @default(uuid())
+  accountId   String   @map("account_id")
+  listingId   String?  @map("listing_id")
+  position    Int?
+  storageKey  String   @map("storage_key")
+  contentType String   @map("content_type")
+  byteSize    Int      @map("byte_size")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  account Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  listing HomeListing? @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([listingId, position])
+  @@index([accountId])
+  @@map("home_listing_photos")
+}
+
+model HomeListingStayRange {
+  id        String   @id @default(uuid())
+  listingId String   @map("listing_id")
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+  nights    Int
+
+  listing HomeListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+  @@map("home_listing_stay_ranges")
+}
+
+enum ListingApplicationStatus {
+  PENDING
+}
+
+model ListingApplication {
+  id             String                   @id @default(uuid())
+  listingId      String                   @map("listing_id")
+  guestAccountId String                   @map("guest_account_id")
+  checkInDate    DateTime                 @map("check_in_date") @db.Date
+  checkOutDate   DateTime                 @map("check_out_date") @db.Date
+  nights         Int
+  status         ListingApplicationStatus @default(PENDING)
+  createdAt      DateTime                 @default(now()) @map("created_at")
+
+  listing HomeListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  guest   Account     @relation("ListingApplicationGuest", fields: [guestAccountId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+  @@index([guestAccountId])
+  @@map("listing_applications")
+}
+
+/// 支付渠道。本期只有微信支付。
+enum PaymentChannel {
+  WECHAT
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  CLOSED
+}
+
+/// 支付用途。交换申请通过后的服务费是第一种。
+enum PaymentPurpose {
+  LISTING_SERVICE_FEE
+}
+
+/// 一笔向会员收取的支付。不绑定具体订单表，用 bizType + bizId 指向将来的业务单据。
+/// 同一业务单据在待支付或已支付时只能有一笔，部分唯一索引在迁移 SQL 里。
+model Payment {
+  id                  String         @id @default(uuid())
+  accountId           String         @map("account_id")
+  channel             PaymentChannel
+  purpose             PaymentPurpose
+  status              PaymentStatus  @default(PENDING)
+  /// 金额单位是分。
+  amountCents         Int            @map("amount_cents")
+  currency            String         @default("CNY") @db.VarChar(3)
+  description         String         @db.VarChar(127)
+  bizType             String         @map("biz_type") @db.VarChar(64)
+  bizId               String         @map("biz_id") @db.VarChar(64)
+  outTradeNo          String         @unique @map("out_trade_no") @db.VarChar(32)
+  wechatPrepayId      String?        @map("wechat_prepay_id") @db.VarChar(64)
+  wechatTransactionId String?        @unique @map("wechat_transaction_id") @db.VarChar(64)
+  payerOpenid         String         @map("payer_openid") @db.VarChar(128)
+  paidAt              DateTime?      @map("paid_at")
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, createdAt])
+  @@index([bizType, bizId])
+  @@map("payments")
 }

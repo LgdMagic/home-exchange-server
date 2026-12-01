@@ -20,11 +20,15 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
-  validate(payload: AccessTokenPayload & { tokenType?: string }): AccessTokenPayload {
-    if (payload.tokenType === 'refresh') {
-      throw new UnauthorizedException('Refresh token cannot be used to access this resource');
+  validate(payload: {
+    sub?: string;
+    scope?: string;
+    tokenType?: string;
+  }): AccessTokenPayload {
+    if (!payload.sub || payload.tokenType === 'refresh' || payload.scope !== 'customer') {
+      throw new UnauthorizedException();
     }
 
-    return { sub: payload.sub, scope: payload.scope };
+    return { sub: payload.sub, scope: 'customer' };
   }
 }

@@ -26,6 +26,14 @@ export interface WechatPhoneResult {
   phoneNumber: string;
 }
 
+interface WechatCodeSessionResponse {
+  openid?: string;
+  errcode?: number;
+  errmsg?: string;
+}
+
+const OPENID_MAX_LENGTH = 64;
+
 /** 提前刷新 access_token 的安全余量，避免在有效期临界点发生竞态失效 */
 const ACCESS_TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000;
 const DEFAULT_ACCESS_TOKEN_TTL_SECONDS = 7200;
@@ -73,6 +81,33 @@ export class WechatPhoneService {
       countryCode: normalizeCountryCode(data.phone_info.countryCode),
       phoneNumber: data.phone_info.purePhoneNumber,
     };
+  }
+
+  /**
+   * 用 wx.login 的 code 换当前小程序用户的 openid。
+   * session_key 不读取、不记录。
+   */
+  async resolveOpenId(code: string): Promise<string> {
+    const appId = this.configService.getOrThrow<string>('wechat.miniAppId');
+    const appSecret = this.configService.getOrThrow<string>('wechat.miniAppSecret');
+    const url = new URL('https://api.weixin.qq.com/sns/jscode2session');
+    url.searchParams.set('appid', appId);
+    url.searchParams.set('secret', appSecret);
+    url.searchParams.set('js_code', code);
+    url.searchParams.set('grant_type', 'authorization_code');
+
+    const response = await fetch(url);
+    const data = (await response.json()) as WechatCodeSessionResponse;
+    const openid = data.openid ?? '';
+    if (data.errcode || !openid || openid.length > OPENID_MAX_LENGTH) {
+      this.logger.warn(`WeChat jscode2session failed: errcode=${data.errcode ?? 'none'}`);
+      throw new BusinessException(
+        AuthErrorCode.WECHAT_OPENID_FAILED,
+        '微信登录态无效，请重试',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    return openid;
   }
 
   private async getAccessToken(): Promise<string> {

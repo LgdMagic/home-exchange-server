@@ -22,7 +22,10 @@ const envSchema = Joi.object({
     .required(),
 
   JWT_SECRET: Joi.string().min(16).required(),
+  ADMIN_BOOTSTRAP_USERNAME: Joi.string().allow('').default(''),
+  ADMIN_BOOTSTRAP_PASSWORD: Joi.string().allow('').default(''),
   JWT_ACCESS_TOKEN_TTL: Joi.string().default('15m'),
+  JWT_ADMIN_ACCESS_TOKEN_TTL: Joi.string().default('1d'),
   JWT_REFRESH_TOKEN_TTL: Joi.string().default('30d'),
 
   LOG_LEVEL: Joi.string()
@@ -51,6 +54,19 @@ const envSchema = Joi.object({
   COS_REGION: Joi.string().allow('').default(''),
   COS_BUCKET: Joi.string().allow('').default(''),
   COS_CDN_BASE_URL: Joi.string()
+    .uri({ scheme: ['https'] })
+    .allow('')
+    .default(''),
+
+  // 微信支付（小程序 JSAPI）。留空时支付模块不启用，服务仍能启动。
+  WECHAT_PAY_APP_ID: Joi.string().allow('').default(''),
+  WECHAT_PAY_MCH_ID: Joi.string().allow('').default(''),
+  WECHAT_PAY_API_V3_KEY: Joi.string().allow('').default(''),
+  WECHAT_PAY_MCH_SERIAL_NO: Joi.string().allow('').default(''),
+  WECHAT_PAY_PRIVATE_KEY_PATH: Joi.string().allow('').default(''),
+  WECHAT_PAY_PUBLIC_KEY_PATH: Joi.string().allow('').default(''),
+  WECHAT_PAY_PUBLIC_KEY_ID: Joi.string().allow('').default(''),
+  WECHAT_PAY_NOTIFY_URL: Joi.string()
     .uri({ scheme: ['https'] })
     .allow('')
     .default(''),

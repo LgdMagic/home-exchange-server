@@ -26,4 +26,12 @@ describe('JwtStrategy', () => {
       UnauthorizedException,
     );
   });
+
+  it('rejects an admin access token', () => {
+    const strategy = createStrategy();
+
+    expect(() => strategy.validate({ sub: 'operator-1', scope: 'admin' })).toThrow(
+      UnauthorizedException,
+    );
+  });
 });

@@ -12,6 +12,7 @@ interface FakeAccount {
   phoneNumber: string;
   nickname: string | null;
   avatarUrl: string | null;
+  wechatOpenId: string | null;
   termsAgreedAt: Date | null;
   termsVersion: string | null;
 }
@@ -22,19 +23,45 @@ function createInMemoryAccountModel() {
   let idCounter = 0;
 
   return {
-    findUnique: vi.fn(
-      async ({
-        where: {
-          countryCode_phoneNumber: { countryCode, phoneNumber },
-        },
-      }: {
-        where: {
-          countryCode_phoneNumber: { countryCode: string; phoneNumber: string };
-        };
-      }) =>
+    findUnique: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
+      if (typeof where.id === 'string') {
+        return accounts.find((account) => account.id === where.id) ?? null;
+      }
+      const key = where.countryCode_phoneNumber as {
+        countryCode: string;
+        phoneNumber: string;
+      };
+      return (
         accounts.find(
-          (a) => a.countryCode === countryCode && a.phoneNumber === phoneNumber,
-        ) ?? null,
+          (account) =>
+            account.countryCode === key.countryCode &&
+            account.phoneNumber === key.phoneNumber,
+        ) ?? null
+      );
+    }),
+    findUniqueOrThrow: vi.fn(async ({ where }: { where: { id: string } }) => {
+      const account = accounts.find((item) => item.id === where.id);
+      if (!account) throw new Error(`account ${where.id} not found`);
+      return account;
+    }),
+    findMany: vi.fn(async () => accounts.slice()),
+    updateMany: vi.fn(
+      async ({
+        where,
+        data,
+      }: {
+        where: { wechatOpenId: string };
+        data: Partial<FakeAccount>;
+      }) => {
+        let count = 0;
+        for (const account of accounts) {
+          if (account.wechatOpenId === where.wechatOpenId) {
+            Object.assign(account, data);
+            count += 1;
+          }
+        }
+        return { count };
+      },
     ),
     create: vi.fn(
       async ({
@@ -47,6 +74,7 @@ function createInMemoryAccountModel() {
           id: `account-${idCounter}`,
           nickname: null,
           avatarUrl: null,
+          wechatOpenId: null,
           ...data,
         };
         accounts.push(account);
@@ -99,6 +127,7 @@ function createWechatPhoneServiceMock(result: {
 }) {
   return {
     resolvePhoneNumber: vi.fn().mockResolvedValue(result),
+    resolveOpenId: vi.fn(async (code: string) => `openid-${code}`),
   } as unknown as WechatPhoneService;
 }
 
@@ -135,12 +164,15 @@ describe('AuthService', () => {
       phoneNumber: '13800138000',
       code: '999999',
       agreedToTerms: true,
+      wechatLoginCode: 'login-sms',
     });
     expect(smsResult.account.isNewAccount).toBe(true);
+    expect(smsResult.account).not.toHaveProperty('wechatOpenId');
 
     const wechatResult = await service.loginWithWechatPhone({
       code: 'wx-code',
       agreedToTerms: true,
+      wechatLoginCode: 'login-wechat',
     });
 
     expect(wechatResult.account.id).toBe(smsResult.account.id);
@@ -171,10 +203,12 @@ describe('AuthService', () => {
       phoneNumber: SAME_DIGITS,
       code: '999999',
       agreedToTerms: true,
+      wechatLoginCode: 'login-macau',
     });
     const singaporeResult = await service.loginWithWechatPhone({
       code: 'wx-code',
       agreedToTerms: true,
+      wechatLoginCode: 'login-singapore',
     });
 
     expect(singaporeResult.account.id).not.toBe(macauResult.account.id);
@@ -198,10 +232,79 @@ describe('AuthService', () => {
     );
 
     await expect(
-      service.loginWithWechatPhone({ code: 'wx-code', agreedToTerms: false }),
+      service.loginWithWechatPhone({
+        code: 'wx-code',
+        agreedToTerms: false,
+        wechatLoginCode: 'login-code',
+      }),
     ).rejects.toMatchObject({
       code: AuthErrorCode.TERMS_NOT_AGREED,
     });
     expect(wechatPhoneService.resolvePhoneNumber).not.toHaveBeenCalled();
+    expect(wechatPhoneService.resolveOpenId).not.toHaveBeenCalled();
+  });
+
+  it('拿不到 openid 时不核销验证码，也不创建账号', async () => {
+    const prisma = createPrisma();
+    const verificationCodeService = createVerificationCodeServiceMock();
+    const wechatPhoneService = createWechatPhoneServiceMock({
+      countryCode: '+86',
+      phoneNumber: '13800138000',
+    });
+    vi.mocked(wechatPhoneService.resolveOpenId).mockRejectedValue(
+      Object.assign(new Error('openid'), { code: AuthErrorCode.WECHAT_OPENID_FAILED }),
+    );
+    const service = new AuthService(
+      prisma,
+      verificationCodeService,
+      wechatPhoneService,
+      createTokenServiceMock(),
+      createLivingDaysMock(),
+    );
+
+    await expect(
+      service.loginWithSmsCode({
+        countryCode: '+86',
+        phoneNumber: '13800138000',
+        code: '999999',
+        agreedToTerms: true,
+        wechatLoginCode: 'bad-login',
+      }),
+    ).rejects.toMatchObject({ code: AuthErrorCode.WECHAT_OPENID_FAILED });
+    expect(verificationCodeService.verifyCode).not.toHaveBeenCalled();
+    expect(prisma.account.create).not.toHaveBeenCalled();
+  });
+
+  it('同一个 openid 只留在本次登录的账号上', async () => {
+    const prisma = createPrisma();
+    const service = new AuthService(
+      prisma,
+      createVerificationCodeServiceMock(),
+      createWechatPhoneServiceMock({ countryCode: '+86', phoneNumber: '13800138000' }),
+      createTokenServiceMock(),
+      createLivingDaysMock(),
+    );
+
+    const first = await service.loginWithSmsCode({
+      countryCode: '+86',
+      phoneNumber: '13800138001',
+      code: '999999',
+      agreedToTerms: true,
+      wechatLoginCode: 'shared-login',
+    });
+    const second = await service.loginWithSmsCode({
+      countryCode: '+86',
+      phoneNumber: '13800138002',
+      code: '999999',
+      agreedToTerms: true,
+      wechatLoginCode: 'shared-login',
+    });
+
+    const rows = await prisma.account.findMany();
+    const firstRow = rows.find((row) => row.id === first.account.id);
+    const secondRow = rows.find((row) => row.id === second.account.id);
+    expect(firstRow?.wechatOpenId).toBeNull();
+    expect(secondRow?.wechatOpenId).toBe('openid-shared-login');
+    expect(second.account).not.toHaveProperty('wechatOpenId');
   });
 });

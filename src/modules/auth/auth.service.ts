@@ -52,12 +52,13 @@ export class AuthService {
   async loginWithSmsCode(dto: LoginWithSmsCodeDto): Promise<LoginResult> {
     assertValidPhone(dto.countryCode, dto.phoneNumber);
     assertAgreedToTerms(dto.agreedToTerms);
+    const wechatOpenId = await this.wechatPhoneService.resolveOpenId(dto.wechatLoginCode);
     await this.verificationCodeService.verifyCode(
       dto.countryCode,
       dto.phoneNumber,
       dto.code,
     );
-    return this.loginOrRegister(dto.countryCode, dto.phoneNumber);
+    return this.loginOrRegister(dto.countryCode, dto.phoneNumber, wechatOpenId);
   }
 
   async loginWithWechatPhone(
@@ -66,72 +67,43 @@ export class AuthService {
     assertAgreedToTerms(dto.agreedToTerms);
     const { countryCode, phoneNumber } =
       await this.wechatPhoneService.resolvePhoneNumber(dto.code);
+    const wechatOpenId = await this.wechatPhoneService.resolveOpenId(dto.wechatLoginCode);
     // 微信返回的区号自带，无需再走 assertValidPhone 的区号清单校验（见 spec.md
     // 「微信返回的手机号自带区号信息」场景），但仍交由同一套登录/注册逻辑处理唯一性。
-    return this.loginOrRegister(countryCode, phoneNumber);
+    return this.loginOrRegister(countryCode, phoneNumber, wechatOpenId);
   }
 
   /**
    * 登录即注册：按「区号+手机号」查找账号，不存在则创建；处理并发创建时的唯一约束冲突。
+   * openid 在签发登录态之前写入。其他账号上的同一个 openid 先清空。
    */
   private async loginOrRegister(
     countryCode: string,
     phoneNumber: string,
+    wechatOpenId: string,
   ): Promise<LoginResult> {
-    let account = await this.prisma.account.findUnique({
-      where: { countryCode_phoneNumber: { countryCode, phoneNumber } },
-    });
-
-    let isNewAccount = false;
-
-    if (!account) {
+    let saved: { accountId: string; isNewAccount: boolean } | undefined;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        account = await this.prisma.$transaction(async (tx) => {
-          const created = await tx.account.create({
-            data: {
-              countryCode,
-              phoneNumber,
-              termsAgreedAt: new Date(),
-              termsVersion: CURRENT_TERMS_VERSION,
-            },
-          });
-          await this.livingDaysService.grantIfEligible(created.id, tx);
-          return created;
-        });
-        isNewAccount = true;
+        saved = await this.prisma.$transaction((tx) =>
+          this.persistLogin(tx, countryCode, phoneNumber, wechatOpenId),
+        );
+        break;
       } catch (error) {
-        // 并发请求可能同时命中唯一约束冲突：重新查询一次而不是直接把 500 抛给用户
-        // （见 backend.md 第 14 节：唯一性不能只靠「先查询再插入」）。
-        if (
+        const retry =
+          attempt === 0 &&
           error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === 'P2002'
-        ) {
-          account = await this.prisma.account.findUniqueOrThrow({
-            where: { countryCode_phoneNumber: { countryCode, phoneNumber } },
-          });
-          await this.livingDaysService.grantIfEligible(account.id);
-        } else {
-          throw error;
-        }
+          error.code === 'P2002';
+        if (!retry) throw error;
       }
-    } else if (!account.termsAgreedAt) {
-      // 历史数据兜底：已存在账号但此前未记录协议同意时间，本次登录即视为同意并补上记录
-      const existingAccountId = account.id;
-      account = await this.prisma.$transaction(async (tx) => {
-        const updated = await tx.account.update({
-          where: { id: existingAccountId },
-          data: {
-            termsAgreedAt: new Date(),
-            termsVersion: CURRENT_TERMS_VERSION,
-          },
-        });
-        await this.livingDaysService.grantIfEligible(updated.id, tx);
-        return updated;
-      });
-    } else {
-      await this.livingDaysService.grantIfEligible(account.id);
+    }
+    if (!saved) {
+      throw new Error('Failed to persist the login');
     }
 
+    const account = await this.prisma.account.findUniqueOrThrow({
+      where: { id: saved.accountId },
+    });
     const tokens = await this.tokenService.issueTokens(account.id);
 
     return {
@@ -142,8 +114,53 @@ export class AuthService {
         phoneNumber: account.phoneNumber,
         nickname: account.nickname,
         avatarUrl: account.avatarUrl,
-        isNewAccount,
+        isNewAccount: saved.isNewAccount,
       },
     };
+  }
+
+  private async persistLogin(
+    tx: Prisma.TransactionClient,
+    countryCode: string,
+    phoneNumber: string,
+    wechatOpenId: string,
+  ): Promise<{ accountId: string; isNewAccount: boolean }> {
+    await tx.account.updateMany({
+      where: { wechatOpenId },
+      data: { wechatOpenId: null },
+    });
+
+    const existing = await tx.account.findUnique({
+      where: { countryCode_phoneNumber: { countryCode, phoneNumber } },
+    });
+
+    if (!existing) {
+      const created = await tx.account.create({
+        data: {
+          countryCode,
+          phoneNumber,
+          wechatOpenId,
+          termsAgreedAt: new Date(),
+          termsVersion: CURRENT_TERMS_VERSION,
+        },
+      });
+      await this.livingDaysService.grantIfEligible(created.id, tx);
+      return { accountId: created.id, isNewAccount: true };
+    }
+
+    const updated = await tx.account.update({
+      where: { id: existing.id },
+      data: {
+        wechatOpenId,
+        ...(existing.termsAgreedAt
+          ? {}
+          : {
+              termsAgreedAt: new Date(),
+              termsVersion: CURRENT_TERMS_VERSION,
+            }),
+      },
+    });
+    await this.livingDaysService.grantIfEligible(updated.id, tx);
+    return { accountId: updated.id, isNewAccount: false };
   }
 }

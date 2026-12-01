@@ -8,6 +8,9 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    volumes:
+      # 微信支付密钥只挂进容器，不打进镜像。目录在 deploy/secrets/wechat-pay/，已被 gitignore。
+      - ./secrets/wechat-pay:/run/secrets/wechat-pay:ro
     ports:
       - '3000:3000'
     depends_on:

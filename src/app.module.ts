@@ -11,8 +11,11 @@ import { HealthModule } from './health/health.module.js';
 import { AccountModule } from './modules/account/account.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { CustomerProfileModule } from './modules/customer-profile/customer-profile.module.js';
+import { AdminModule } from './modules/admin/admin.module.js';
 import { HomeFeedModule } from './modules/home-feed/home-feed.module.js';
+import { HomeListingModule } from './modules/home-listing/home-listing.module.js';
 import { LivingDaysModule } from './modules/living-days/living-days.module.js';
+import { PaymentModule } from './modules/payment/payment.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
@@ -31,7 +34,13 @@ import { PrismaModule } from './prisma/prisma.module.js';
             config.get<string>('app.nodeEnv') !== 'production'
               ? { target: 'pino-pretty', options: { singleLine: true } }
               : undefined,
-          redact: ['req.headers.authorization', 'req.headers.cookie'],
+          redact: [
+            'req.headers.authorization',
+            'req.headers.cookie',
+            'req.body.password',
+            'req.body.idCardNumber',
+            'req.body.wechatLoginCode',
+          ],
         },
       }),
     }),
@@ -44,6 +53,9 @@ import { PrismaModule } from './prisma/prisma.module.js';
     CustomerProfileModule,
     LivingDaysModule,
     HomeFeedModule,
+    AdminModule,
+    HomeListingModule,
+    PaymentModule,
   ],
   controllers: [AppController],
   providers: [AppService],

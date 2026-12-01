@@ -50,9 +50,11 @@ export class RealNameVerificationController {
     backUrl: string | null;
     expiresIn: number;
   }> {
-    return this.realNameVerificationService.accessPhotoUrls(
-      query.accountId ?? currentAccountId,
-    );
+    if (query.accountId && query.accountId !== currentAccountId) {
+      return Promise.resolve({ frontUrl: null, backUrl: null, expiresIn: 600 });
+    }
+
+    return this.realNameVerificationService.accessPhotoUrls(currentAccountId);
   }
 
   @Post('id-card-photo')

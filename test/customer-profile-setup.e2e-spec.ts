@@ -113,6 +113,7 @@ describe('customer-profile-setup (e2e)', () => {
         phoneNumber,
         code: '999999',
         agreedToTerms: true,
+        wechatLoginCode: phoneNumber,
       });
 
     return loginResponse.body.data.accessToken as string;

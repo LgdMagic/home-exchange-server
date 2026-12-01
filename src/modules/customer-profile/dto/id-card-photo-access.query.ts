@@ -1,7 +1,7 @@
 import { IsOptional, IsUUID } from 'class-validator';
 
 export class IdCardPhotoAccessQueryDto {
-  /** 不传则查看当前登录账号。管理后台可传任意账号，当前不校验是不是本人。 */
+  /** 不传则查看当前登录账号。传入别人的 id 时按未上传处理，不签发地址。 */
   @IsOptional()
   @IsUUID()
   accountId?: string;

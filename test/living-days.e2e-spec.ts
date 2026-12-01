@@ -100,6 +100,7 @@ describe('living-days (e2e)', () => {
         phoneNumber,
         code: '999999',
         agreedToTerms: true,
+        wechatLoginCode: phoneNumber,
       });
     expect(loginResponse.status).toBe(200);
 

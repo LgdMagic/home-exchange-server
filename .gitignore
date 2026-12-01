@@ -1,6 +1,9 @@
 # OS
 .DS_Store
 
+# Local toolchain used to run the server when the machine has no Node/Postgres
+.tools/
+
 # Logs
 logs
 *.log
@@ -163,6 +166,10 @@ src/generated/
 
 # 身份证照片密文。只在运行环境本地保存，不进仓库。
 storage/id-card-photos/
+storage/home-listing-photos/
+
+# 微信支付商户私钥和平台公钥。不要提交。
+secrets/
 
 
 /generated/prisma

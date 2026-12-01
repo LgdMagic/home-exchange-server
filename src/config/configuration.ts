@@ -18,6 +18,7 @@ export interface AppConfig {
   jwt: {
     secret: string;
     accessTokenTtl: string;
+    adminAccessTokenTtl: string;
     refreshTokenTtl: string;
   };
   log: {
@@ -37,6 +38,18 @@ export interface AppConfig {
     miniAppId: string;
     miniAppSecret: string;
   };
+  payment: {
+    wechat: {
+      appId: string;
+      mchId: string;
+      apiV3Key: string;
+      mchSerialNo: string;
+      privateKeyPath: string;
+      publicKeyPath: string;
+      publicKeyId: string;
+      notifyUrl: string;
+    };
+  };
   sms: {
     tencent: {
       secretId: string;
@@ -50,9 +63,15 @@ export interface AppConfig {
     /** 32 字节 base64 密钥，用于加密身份证号等敏感个人信息（customer-profile） */
     piiEncryptionKey: string;
   };
+  admin: {
+    bootstrapUsername: string;
+    bootstrapPassword: string;
+  };
   storage: {
     /** 身份证照片在未配置对象存储时的本地目录。不通过 HTTP 暴露。 */
     idCardPhotoDir: string;
+    /** 房源照片在未配置对象存储时的本地目录。不通过 HTTP 暴露。 */
+    homeListingPhotoDir: string;
     cos: {
       secretId: string;
       secretKey: string;
@@ -75,6 +94,7 @@ export default (): AppConfig => ({
   jwt: {
     secret: process.env.JWT_SECRET ?? '',
     accessTokenTtl: process.env.JWT_ACCESS_TOKEN_TTL ?? '15m',
+    adminAccessTokenTtl: process.env.JWT_ADMIN_ACCESS_TOKEN_TTL ?? '1d',
     refreshTokenTtl: process.env.JWT_REFRESH_TOKEN_TTL ?? '30d',
   },
   log: {
@@ -92,6 +112,18 @@ export default (): AppConfig => ({
     miniAppId: process.env.WECHAT_MINI_APP_ID ?? '',
     miniAppSecret: process.env.WECHAT_MINI_APP_SECRET ?? '',
   },
+  payment: {
+    wechat: {
+      appId: process.env.WECHAT_PAY_APP_ID ?? process.env.WECHAT_MINI_APP_ID ?? '',
+      mchId: process.env.WECHAT_PAY_MCH_ID ?? '',
+      apiV3Key: process.env.WECHAT_PAY_API_V3_KEY ?? '',
+      mchSerialNo: process.env.WECHAT_PAY_MCH_SERIAL_NO ?? '',
+      privateKeyPath: process.env.WECHAT_PAY_PRIVATE_KEY_PATH ?? '',
+      publicKeyPath: process.env.WECHAT_PAY_PUBLIC_KEY_PATH ?? '',
+      publicKeyId: process.env.WECHAT_PAY_PUBLIC_KEY_ID ?? '',
+      notifyUrl: process.env.WECHAT_PAY_NOTIFY_URL ?? '',
+    },
+  },
   sms: {
     tencent: {
       secretId: process.env.TENCENT_SMS_SECRET_ID ?? '',
@@ -104,8 +136,14 @@ export default (): AppConfig => ({
   security: {
     piiEncryptionKey: process.env.PII_ENCRYPTION_KEY ?? '',
   },
+  admin: {
+    bootstrapUsername: process.env.ADMIN_BOOTSTRAP_USERNAME ?? '',
+    bootstrapPassword: process.env.ADMIN_BOOTSTRAP_PASSWORD ?? '',
+  },
   storage: {
     idCardPhotoDir: process.env.ID_CARD_PHOTO_DIR ?? 'storage/id-card-photos',
+    homeListingPhotoDir:
+      process.env.HOME_LISTING_PHOTO_DIR ?? 'storage/home-listing-photos',
     cos: {
       secretId: process.env.COS_SECRET_ID ?? '',
       secretKey: process.env.COS_SECRET_KEY ?? '',

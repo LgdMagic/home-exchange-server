@@ -74,6 +74,75 @@ OpenSpec Change: `add-home-feed`（`openspec/changes/add-home-feed/`）
 | ------ | ------------------- | --------------------------------------- | -------- | ------ | --------------------- |
 | GET    | /customer/home-feed | 首页今日推荐、灵感、故事、周末、Belong | Client   | DONE   | api/F005-home-feed.md |
 
+## F006 Home Listing Publish
+
+OpenSpec Change: `add-home-listing-publish`（`openspec/changes/add-home-listing-publish/`）
+
+需要登录，并且已实名（`VERIFIED`）、个人资料已完成。
+
+| Method | Path                              | Description                    | Consumer | Status | Detail                           |
+| ------ | --------------------------------- | ------------------------------ | -------- | ------ | -------------------------------- |
+| POST   | /customer/home-listing-photos     | 上传一张尚未挂接的房源照片     | Client   | DONE   | api/F006-home-listing-publish.md |
+| DELETE | /customer/home-listing-photos/:photoId | 删除自己尚未挂接的照片    | Client   | DONE   | api/F006-home-listing-publish.md |
+| POST   | /customer/home-listings           | 提交房源，进入审核中           | Client   | DONE   | api/F006-home-listing-publish.md |
+
+## F007 Admin Operator Access
+
+OpenSpec Change: `add-admin-console`（`openspec/changes/add-admin-console/`）
+
+运营登录名和密码。会员 token 与运营 token 不能互用。
+
+| Method | Path                              | Description              | Consumer | Status | Detail                              |
+| ------ | --------------------------------- | ------------------------ | -------- | ------ | ----------------------------------- |
+| POST   | /admin/auth/login                 | 运营登录                 | Admin    | DONE   | api/F007-admin-operator-access.md   |
+| GET    | /admin/auth/me                    | 当前运营账号和菜单       | Admin    | DONE   | api/F007-admin-operator-access.md   |
+| GET    | /admin/operators                  | 运营账号列表             | Admin    | DONE   | api/F007-admin-operator-access.md   |
+| POST   | /admin/operators                  | 创建运营账号             | Admin    | DONE   | api/F007-admin-operator-access.md   |
+| PUT    | /admin/operators/:id/menus        | 替换菜单权限             | Admin    | DONE   | api/F007-admin-operator-access.md   |
+| PUT    | /admin/operators/:id/password     | 重置密码                 | Admin    | DONE   | api/F007-admin-operator-access.md   |
+| POST   | /admin/operators/:id/disable      | 禁用运营账号             | Admin    | DONE   | api/F007-admin-operator-access.md   |
+| POST   | /admin/operators/:id/enable       | 启用运营账号             | Admin    | DONE   | api/F007-admin-operator-access.md   |
+
+## F008 Admin Member Directory
+
+OpenSpec Change: `add-admin-console`（`openspec/changes/add-admin-console/`）
+
+需要 `MEMBERS`。列表脱敏，详情含完整手机号和身份证号。
+
+| Method | Path                         | Description          | Consumer | Status | Detail                               |
+| ------ | ---------------------------- | -------------------- | -------- | ------ | ------------------------------------ |
+| GET    | /admin/members               | 会员列表             | Admin    | DONE   | api/F008-admin-member-directory.md   |
+| GET    | /admin/members/:accountId    | 会员详情             | Admin    | DONE   | api/F008-admin-member-directory.md   |
+
+## F009 Listing Review
+
+OpenSpec Change: `add-admin-console`（`openspec/changes/add-admin-console/`）
+
+审核、已上线房源对其他会员可见、申请，以及房主查看和再交。
+
+| Method | Path                                              | Description                    | Consumer | Status | Detail                    |
+| ------ | ------------------------------------------------- | ------------------------------ | -------- | ------ | ------------------------- |
+| GET    | /admin/listings                                   | 房源审核列表                   | Admin    | DONE   | api/F009-listing-review.md |
+| GET    | /admin/listings/:id                               | 房源审核详情                   | Admin    | DONE   | api/F009-listing-review.md |
+| POST   | /admin/listings/:id/approve                       | 审核通过并上线                 | Admin    | DONE   | api/F009-listing-review.md |
+| POST   | /admin/listings/:id/reject                        | 拒绝                           | Admin    | DONE   | api/F009-listing-review.md |
+| POST   | /admin/listings/:id/unlist                        | 下架                           | Admin    | DONE   | api/F009-listing-review.md |
+| POST   | /admin/listings/:id/relist                        | 再上架                         | Admin    | DONE   | api/F009-listing-review.md |
+| GET    | /customer/exchange/listings                       | 已上线房源列表                 | Client   | DONE   | api/F009-listing-review.md |
+| GET    | /customer/exchange/listings/:id                   | 已上线房源详情                 | Client   | DONE   | api/F009-listing-review.md |
+| POST   | /customer/exchange/listings/:id/applications      | 申请交换，只记录待处理         | Client   | DONE   | api/F009-listing-review.md |
+| GET    | /customer/home-listings                           | 房主自己的房源                 | Client   | DONE   | api/F009-listing-review.md |
+| GET    | /customer/home-listings/:id                       | 房主自己的房源详情             | Client   | DONE   | api/F009-listing-review.md |
+| PUT    | /customer/home-listings/:id                       | 已拒绝房源修改后再交           | Client   | DONE   | api/F009-listing-review.md |
+
+## F011 WeChat Pay
+
+服务费支付架子。会员下单接口尚未开放，目前只有微信服务器回调。
+
+| Method | Path                         | Description          | Consumer | Status      | Detail                 |
+| ------ | ---------------------------- | -------------------- | -------- | ----------- | ---------------------- |
+| POST   | /payments/wechat/notify      | 微信支付结果通知     | WeChat   | IN_PROGRESS | api/F011-wechat-pay.md |
+
 <!--
 后续新增 API 时，按能力/模块分组追加表格，例如：
 

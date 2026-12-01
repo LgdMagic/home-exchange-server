@@ -35,6 +35,18 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     const resolved = this.resolve(exception, request.url ?? '');
 
+    if ((request.url ?? '').includes('/payments/wechat/notify')) {
+      this.logger.error(
+        `${request.method ?? ''} ${request.url ?? ''} -> WeChat Pay notify failed`,
+        exception instanceof Error ? exception.stack : undefined,
+      );
+      response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
+        code: 'FAIL',
+        message: '失败',
+      });
+      return;
+    }
+
     if (resolved.httpStatus >= HttpStatus.INTERNAL_SERVER_ERROR) {
       this.logger.error(
         `${request.method ?? ''} ${request.url ?? ''} -> ${resolved.code} ${resolved.message}`,
