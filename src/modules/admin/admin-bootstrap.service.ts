@@ -42,7 +42,12 @@ export class AdminBootstrapService implements OnModuleInit {
           loginName,
           passwordHash: await bcrypt.hash(trimmedPassword, BCRYPT_COST),
           status: 'ACTIVE',
-          menus: [AdminMenu.MEMBERS, AdminMenu.LISTINGS, AdminMenu.SETTINGS],
+          menus: [
+            AdminMenu.MEMBERS,
+            AdminMenu.LISTINGS,
+            AdminMenu.SETTINGS,
+            AdminMenu.HOME_FEED,
+          ],
           isBootstrap: true,
         },
       });

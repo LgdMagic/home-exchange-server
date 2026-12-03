@@ -1,5 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
-import { HomeFeedService, type HomeFeedView } from './home-feed.service.js';
+import { HomeFeedService } from './home-feed.service.js';
+import type { HomeFeedContent } from './home-feed.content.js';
 
 /**
  * 首页展示内容。不需要登录（Consumer=Client）。
@@ -10,7 +11,7 @@ export class HomeFeedController {
   constructor(private readonly homeFeedService: HomeFeedService) {}
 
   @Get()
-  get(): HomeFeedView {
-    return this.homeFeedService.getView();
+  get(): Promise<HomeFeedContent> {
+    return this.homeFeedService.getPublished();
   }
 }

@@ -68,7 +68,7 @@ OpenSpec Change: `add-living-days`（`openspec/changes/add-living-days/`）
 
 OpenSpec Change: `add-home-feed`（`openspec/changes/add-home-feed/`）
 
-不需要登录。运营配置完成前只返回编排好的展示内容。
+不需要登录。没有保存过运营配置时返回编排好的展示内容，保存后返回已发布内容。运营接口见 F012。
 
 | Method | Path                | Description                             | Consumer | Status | Detail                |
 | ------ | ------------------- | --------------------------------------- | -------- | ------ | --------------------- |
@@ -142,6 +142,18 @@ OpenSpec Change: `add-admin-console`（`openspec/changes/add-admin-console/`）
 | Method | Path                         | Description          | Consumer | Status      | Detail                 |
 | ------ | ---------------------------- | -------------------- | -------- | ----------- | ---------------------- |
 | POST   | /payments/wechat/notify      | 微信支付结果通知     | WeChat   | IN_PROGRESS | api/F011-wechat-pay.md |
+
+## F012 Home Feed Operations
+
+OpenSpec Change: `add-home-feed-operations`（`openspec/changes/add-home-feed-operations/`）
+
+需要运营登录，并且有 `HOME_FEED` 菜单。保存后立刻成为 `GET /customer/home-feed` 的内容。
+
+| Method | Path                      | Description                          | Consumer | Status      | Detail                            |
+| ------ | ------------------------- | ------------------------------------ | -------- | ----------- | --------------------------------- |
+| GET    | /admin/home-feed          | 当前线上首页；没保存过则是示例       | Admin    | DONE   | api/F012-home-feed-operations.md  |
+| PUT    | /admin/home-feed          | 整份替换线上首页                     | Admin    | DONE   | api/F012-home-feed-operations.md  |
+| POST   | /admin/home-feed/images   | 上传首页图片，返回公开 CDN 地址      | Admin    | DONE   | api/F012-home-feed-operations.md  |
 
 <!--
 后续新增 API 时，按能力/模块分组追加表格，例如：

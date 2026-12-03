@@ -5,9 +5,9 @@ OpenSpec Change：`add-admin-console`（`openspec/changes/add-admin-console/`）
 
 运营账号和会员账号分开。Access Token 的 payload 是 `{ sub, scope: "admin", sv }`，没有 refresh token。有效期是 `JWT_ADMIN_ACCESS_TOKEN_TTL`，默认 1 天。会员 access token 仍是 `JWT_ACCESS_TOKEN_TTL`（默认 15 分钟）。`sv` 必须等于库里的 `sessionVersion`。会员 token 不能调管理接口，运营 token 不能调会员接口，都是 401。
 
-菜单权限码：`MEMBERS`、`LISTINGS`、`SETTINGS`。
+菜单权限码：`MEMBERS`、`LISTINGS`、`SETTINGS`、`HOME_FEED`（首页运营）。
 
-初始账号由 `ADMIN_BOOTSTRAP_USERNAME` / `ADMIN_BOOTSTRAP_PASSWORD` 在第一次启动时创建，三个菜单都有。之后重启不覆盖密码和菜单。
+初始账号由 `ADMIN_BOOTSTRAP_USERNAME` / `ADMIN_BOOTSTRAP_PASSWORD` 在第一次启动时创建，四个菜单都有。已有初始账号在首页运营上线时补上 `HOME_FEED`。之后重启不覆盖密码和菜单。
 
 ## POST /admin/auth/login
 
@@ -29,7 +29,7 @@ OpenSpec Change：`add-admin-console`（`openspec/changes/add-admin-console/`）
     "accessToken": "jwt",
     "id": "uuid",
     "loginName": "bootstrap",
-    "menus": ["MEMBERS", "LISTINGS", "SETTINGS"],
+    "menus": ["MEMBERS", "LISTINGS", "SETTINGS", "HOME_FEED"],
     "isBootstrap": true
   }
 }

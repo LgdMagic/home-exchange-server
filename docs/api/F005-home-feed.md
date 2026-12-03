@@ -3,7 +3,7 @@
 OpenSpec Change：`add-home-feed`（`openspec/changes/add-home-feed/`）
 对应能力：`home-feed`
 
-运营配置完成前，首页只返回 `product/home-display-sample.md` 里的编排内容。人数、天气和相对时间都是文案，不是实时数据。
+还没有保存过运营配置时，首页返回 `product/home-display-sample.md` 里的编排内容。保存之后返回 `home_feed_config` 里的那一份。人数、天气和相对时间都是文案，不是实时数据。运营怎么改，见 [F012](F012-home-feed-operations.md)。
 
 ## GET /customer/home-feed
 
