@@ -289,6 +289,7 @@ enum AdminMenu {
   LISTINGS
   SETTINGS
   HOME_FEED
+  CITIES
 }
 
 model AdminOperator {
@@ -303,6 +304,7 @@ model AdminOperator {
   createdAt      DateTime            @default(now()) @map("created_at")
   updatedAt      DateTime            @updatedAt @map("updated_at")
   homeFeedUpdates HomeFeedConfig[]
+  cityUpdates     City[]
 
   @@map("admin_operators")
 }
@@ -316,6 +318,22 @@ model HomeFeedConfig {
   updatedBy   AdminOperator? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
 
   @@map("home_feed_config")
+}
+
+/// add-city-management。城市运营配置，主键是 6 位 adcode（地级市粒度）。
+/// 城市名与房源数不落库，读取时从 home_listings 按 city_id 聚合得到。
+model City {
+  cityId        String          @id @map("city_id") @db.VarChar(6)
+  coverImageKey String?         @map("cover_image_key") @db.VarChar(512)
+  description   String?         @db.VarChar(1000)
+  featured      Boolean         @default(false)
+  updatedById   String?         @map("updated_by_id")
+  updatedBy     AdminOperator?  @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+
+  @@index([featured])
+  @@map("cities")
 }
 
 /// add-home-listing-publish，状态由 add-admin-console 一次建成四个值。
@@ -357,6 +375,8 @@ model HomeListing {
   placeName        String?           @map("place_name") @db.VarChar(100)
   latitude         Decimal           @db.Decimal(9, 6)
   longitude        Decimal           @db.Decimal(10, 6)
+  cityId           String?           @map("city_id") @db.VarChar(6)
+  cityName         String?           @map("city_name") @db.VarChar(64)
   addressLine      String            @map("address_line") @db.VarChar(200)
   homeType         HomeListingType   @map("home_type")
   areaSquareMeters Decimal?          @map("area_square_meters") @db.Decimal(8, 2)
@@ -381,6 +401,7 @@ model HomeListing {
 
   @@index([accountId])
   @@index([status, createdAt])
+  @@index([cityId])
   @@map("home_listings")
 }
 

@@ -155,6 +155,20 @@ OpenSpec Change: `add-home-feed-operations`（`openspec/changes/add-home-feed-op
 | PUT    | /admin/home-feed          | 整份替换线上首页                     | Admin    | DONE   | api/F012-home-feed-operations.md  |
 | POST   | /admin/home-feed/images   | 上传首页图片，返回公开 CDN 地址      | Admin    | DONE   | api/F012-home-feed-operations.md  |
 
+## F013 City Management
+
+OpenSpec Change: `add-city-management`（`openspec/changes/add-city-management/`）
+
+需要运营登录，并且有 `CITIES` 菜单。城市按房源手选省和市得到的 `city_id` 聚合，不手动新增。
+
+| Method | Path                        | Description                          | Consumer | Status | Detail                            |
+| ------ | --------------------------- | ------------------------------------ | -------- | ------ | --------------------------------- |
+| GET    | /admin/cities               | 分页列出有房源的城市                 | Admin    | DONE   | api/F013-city-management.md       |
+| GET    | /admin/cities/:cityId       | 城市详情                             | Admin    | DONE   | api/F013-city-management.md       |
+| GET    | /admin/cities/:cityId/listings | 该城市下的房源分页                | Admin    | DONE   | api/F013-city-management.md       |
+| PUT    | /admin/cities/:cityId       | 保存封面图、描述、精选标记           | Admin    | DONE   | api/F013-city-management.md       |
+| POST   | /admin/cities/images        | 上传城市封面图，返回公开 CDN 地址    | Admin    | DONE   | api/F013-city-management.md       |
+
 <!--
 后续新增 API 时，按能力/模块分组追加表格，例如：
 
