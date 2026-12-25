@@ -169,6 +169,40 @@ OpenSpec Change: `add-city-management`（`openspec/changes/add-city-management/`
 | PUT    | /admin/cities/:cityId       | 保存封面图、描述、精选标记           | Admin    | DONE   | api/F013-city-management.md       |
 | POST   | /admin/cities/images        | 上传城市封面图，返回公开 CDN 地址    | Admin    | DONE   | api/F013-city-management.md       |
 
+## F014 Explore Feed
+
+OpenSpec Change: `add-explore-feed`（`openspec/changes/add-explore-feed/`）
+
+不需要登录。没有保存过运营配置时不返回发现可交换的家，当地人的日常 / Stiry / Weekend 条目为 `null`。运营接口见 F015。
+
+| Method | Path                     | Description                          | Consumer | Status | Detail                      |
+| ------ | ------------------------ | ------------------------------------ | -------- | ------ | --------------------------- |
+| GET    | /customer/explore-feed   | 探索页整页内容                       | Client   | DONE   | api/F014-explore-feed.md    |
+
+## F015 Explore Feed Operations
+
+OpenSpec Change: `add-explore-feed`（`openspec/changes/add-explore-feed/`）
+
+需要运营登录，并且有 `EXPLORE_FEED` 菜单。保存后立刻成为 `GET /customer/explore-feed` 的当地人的日常、真实交换故事和发现可交换的家。
+
+| Method | Path                           | Description                          | Consumer | Status | Detail                                |
+| ------ | ------------------------------ | ------------------------------------ | -------- | ------ | ------------------------------------- |
+| GET    | /admin/explore-feed            | 当前探索运营配置；没保存过是空表单   | Admin    | DONE   | api/F015-explore-feed-operations.md   |
+| PUT    | /admin/explore-feed            | 整份替换当地人的日常、故事和房源     | Admin    | DONE   | api/F015-explore-feed-operations.md   |
+| POST   | /admin/explore-feed/images     | 上传当地人的日常 / Stiry 封面        | Admin    | DONE   | api/F015-explore-feed-operations.md   |
+| GET    | /admin/explore-feed/listings   | 搜索已上线房源，供选择器             | Admin    | DONE   | api/F015-explore-feed-operations.md   |
+| GET    | /admin/explore-feed/cities     | 列出已有房源的城市                   | Admin    | DONE   | api/F015-explore-feed-operations.md   |
+
+## F016 Explore Cities
+
+OpenSpec Change: `add-explore-city-list`（`openspec/changes/add-explore-city-list/`）
+
+不需要登录。只返回至少有一套已上线房源的城市。精选、封面、描述来自城市管理。正在搜索时不返回精选段。
+
+| Method | Path                         | Description                          | Consumer | Status | Detail                         |
+| ------ | ---------------------------- | ------------------------------------ | -------- | ------ | ------------------------------ |
+| GET    | /customer/explore-cities     | 探索全部城市：精选 + 其余 / 名称搜索 | Client   | DONE   | api/F016-explore-cities.md     |
+
 <!--
 后续新增 API 时，按能力/模块分组追加表格，例如：
 

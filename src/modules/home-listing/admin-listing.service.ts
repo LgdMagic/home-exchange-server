@@ -79,6 +79,7 @@ export class AdminListingService {
   async approve(listingId: string): Promise<{ id: string; status: HomeListingStatus }> {
     return this.transition(listingId, HomeListingStatus.UNDER_REVIEW, HomeListingStatus.ONLINE, {
       rejectionReason: null,
+      onlineAt: new Date(),
     });
   }
 
@@ -109,14 +110,16 @@ export class AdminListingService {
   }
 
   async relist(listingId: string): Promise<{ id: string; status: HomeListingStatus }> {
-    return this.transition(listingId, HomeListingStatus.UNLISTED, HomeListingStatus.ONLINE);
+    return this.transition(listingId, HomeListingStatus.UNLISTED, HomeListingStatus.ONLINE, {
+      onlineAt: new Date(),
+    });
   }
 
   private async transition(
     listingId: string,
     from: HomeListingStatus,
     to: HomeListingStatus,
-    extra: { rejectionReason?: string | null } = {},
+    extra: { rejectionReason?: string | null; onlineAt?: Date } = {},
   ): Promise<{ id: string; status: HomeListingStatus }> {
     if (!isUuid(listingId)) {
       throw new BusinessException(

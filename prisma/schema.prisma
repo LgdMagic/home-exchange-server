@@ -290,6 +290,7 @@ enum AdminMenu {
   SETTINGS
   HOME_FEED
   CITIES
+  EXPLORE_FEED
 }
 
 model AdminOperator {
@@ -303,8 +304,9 @@ model AdminOperator {
   sessionVersion Int                 @default(0) @map("session_version")
   createdAt      DateTime            @default(now()) @map("created_at")
   updatedAt      DateTime            @updatedAt @map("updated_at")
-  homeFeedUpdates HomeFeedConfig[]
-  cityUpdates     City[]
+  homeFeedUpdates    HomeFeedConfig[]
+  cityUpdates        City[]
+  exploreFeedUpdates ExploreFeedConfig[]
 
   @@map("admin_operators")
 }
@@ -318,6 +320,17 @@ model HomeFeedConfig {
   updatedBy   AdminOperator? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
 
   @@map("home_feed_config")
+}
+
+/// add-explore-feed。只有一行，id 固定为 published。
+model ExploreFeedConfig {
+  id          String         @id
+  content     Json
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+  updatedById String?        @map("updated_by_id")
+  updatedBy   AdminOperator? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("explore_feed_config")
 }
 
 /// add-city-management。城市运营配置，主键是 6 位 adcode（地级市粒度）。
@@ -391,6 +404,10 @@ model HomeListing {
   amenities        HomeAmenity[]     @default([])
   prohibitions     HomeProhibition[] @default([])
   rejectionReason  String?           @map("rejection_reason") @db.VarChar(500)
+  /// add-explore-feed 聚合前置。写入归 add-women-safe-listing。
+  womenSafe        Boolean           @default(false) @map("women_safe")
+  /// 最近一次变为 ONLINE 的时间。审核通过 / 再上架时写入。
+  onlineAt         DateTime?         @map("online_at")
   createdAt        DateTime          @default(now()) @map("created_at")
   updatedAt        DateTime          @updatedAt @map("updated_at")
 
@@ -402,6 +419,7 @@ model HomeListing {
   @@index([accountId])
   @@index([status, createdAt])
   @@index([cityId])
+  @@index([womenSafe, status, onlineAt], map: "home_listings_women_safe_online_at_idx")
   @@map("home_listings")
 }
 

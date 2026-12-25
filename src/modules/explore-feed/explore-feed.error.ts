@@ -1,0 +1,9 @@
+/** add-explore-feed。24500 段，避免和城市管理（244xx）、首页运营（243xx）重叠。 */
+export enum ExploreFeedErrorCode {
+  LISTINGS_INVALID = 24501,
+  WEEKEND_COPY_INVALID = 24502,
+  WEEKEND_CITY_INVALID = 24503,
+  IMAGE_INVALID = 24504,
+  STORIES_INVALID = 24505,
+  LIVING_IN_CITY_INVALID = 24506,
+}

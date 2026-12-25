@@ -14,6 +14,7 @@ import { CustomerProfileModule } from './modules/customer-profile/customer-profi
 import { AdminModule } from './modules/admin/admin.module.js';
 import { HomeFeedModule } from './modules/home-feed/home-feed.module.js';
 import { CityModule } from './modules/city/city.module.js';
+import { ExploreFeedModule } from './modules/explore-feed/explore-feed.module.js';
 import { HomeListingModule } from './modules/home-listing/home-listing.module.js';
 import { LivingDaysModule } from './modules/living-days/living-days.module.js';
 import { PaymentModule } from './modules/payment/payment.module.js';
@@ -56,6 +57,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     HomeFeedModule,
     AdminModule,
     CityModule,
+    ExploreFeedModule,
     HomeListingModule,
     PaymentModule,
   ],

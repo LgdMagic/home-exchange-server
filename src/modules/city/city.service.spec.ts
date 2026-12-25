@@ -153,3 +153,168 @@ describe('CityService.listCityListings', () => {
     ).rejects.toMatchObject({ code: CityErrorCode.CITY_NOT_FOUND });
   });
 });
+
+function exploreRow(partial: {
+  cityId: string;
+  cityName: string;
+  listingCount?: number;
+  coverImageKey?: string | null;
+  description?: string | null;
+  featured?: boolean;
+}) {
+  return {
+    listingCount: 1,
+    coverImageKey: null,
+    description: null,
+    featured: false,
+    ...partial,
+  };
+}
+
+describe('CityService.listExploreCities', () => {
+  it('splits featured from the rest and strips listingCount/featured', async () => {
+    const { city, prisma } = service();
+    prisma.$queryRaw.mockResolvedValue([
+      exploreRow({
+        cityId: '532900',
+        cityName: '大理',
+        listingCount: 5,
+        coverImageKey: 'https://cdn.example/cities/dali.jpg',
+        description: '不赶景点·慢慢生活',
+        featured: true,
+      }),
+      exploreRow({
+        cityId: '510100',
+        cityName: '成都',
+        listingCount: 3,
+        description: '茶馆·烟火气',
+      }),
+    ]);
+    const result = await city.listExploreCities();
+    expect(result.searchPlaceholder).toBe('搜索你想去的城市');
+    expect(result.featured.visible).toBe(true);
+    expect(result.featured.title).toBe('精选城市');
+    expect(result.featured.lead).toBe('去别人的城市，生活一段时间');
+    expect(result.featured.en).toBe('A city living in');
+    expect(result.featured.season).toBe('这个季节去哪里生活？');
+    expect(result.featured.find).toBe('Find YOUR City');
+    expect(result.featured.items).toEqual([
+      {
+        cityId: '532900',
+        cityName: '大理',
+        coverImageKey: 'https://cdn.example/cities/dali.jpg',
+        description: '不赶景点·慢慢生活',
+      },
+    ]);
+    expect(result.cities.visible).toBe(true);
+    expect(result.cities.title).toBe('每一座城市，都有自己的生活方式');
+    expect(result.cities.more).toBe('下滑查看更多城市');
+    expect(result.cities.items).toEqual([
+      {
+        cityId: '510100',
+        cityName: '成都',
+        coverImageKey: null,
+        description: '茶馆·烟火气',
+      },
+    ]);
+    expect(JSON.stringify(result)).not.toContain('listingCount');
+    expect(result.featured.items[0]).not.toHaveProperty('featured');
+    expect(result.cities.items[0]).not.toHaveProperty('featured');
+    const sql = String(prisma.$queryRaw.mock.calls[0]?.[0]?.join?.(' ') ?? '');
+    expect(sql).toContain('ONLINE');
+    expect(sql).toContain('MAX(l.city_name) ASC');
+    expect(sql).not.toContain('ILIKE');
+  });
+
+  it('hides featured when no featured city has online listings', async () => {
+    const { city, prisma } = service();
+    prisma.$queryRaw.mockResolvedValue([
+      exploreRow({ cityId: '510100', cityName: '成都', featured: false }),
+    ]);
+    const result = await city.listExploreCities();
+    expect(result.featured.visible).toBe(false);
+    expect(result.featured.items).toEqual([]);
+    expect(result.cities.visible).toBe(true);
+    expect(result.cities.items).toHaveLength(1);
+  });
+
+  it('keeps the list title when every online city is featured', async () => {
+    const { city, prisma } = service();
+    prisma.$queryRaw.mockResolvedValue([
+      exploreRow({ cityId: '532900', cityName: '大理', featured: true }),
+      exploreRow({ cityId: '330100', cityName: '杭州', featured: true }),
+    ]);
+    const result = await city.listExploreCities();
+    expect(result.featured.visible).toBe(true);
+    expect(result.featured.items).toHaveLength(2);
+    expect(result.cities.visible).toBe(true);
+    expect(result.cities.items).toEqual([]);
+  });
+
+  it('hides both sections when there are no online cities', async () => {
+    const { city, prisma } = service();
+    prisma.$queryRaw.mockResolvedValue([]);
+    const result = await city.listExploreCities();
+    expect(result.featured.visible).toBe(false);
+    expect(result.cities.visible).toBe(false);
+    expect(result.featured.items).toEqual([]);
+    expect(result.cities.items).toEqual([]);
+  });
+
+  it('hides featured while searching and puts matches including featured cities in cities', async () => {
+    const { city, prisma } = service();
+    prisma.$queryRaw.mockResolvedValue([
+      exploreRow({ cityId: '532900', cityName: '大理', featured: true }),
+    ]);
+    const result = await city.listExploreCities('大');
+    expect(result.featured.visible).toBe(false);
+    expect(result.featured.items).toEqual([]);
+    expect(result.cities.visible).toBe(true);
+    expect(result.cities.items).toEqual([
+      {
+        cityId: '532900',
+        cityName: '大理',
+        coverImageKey: null,
+        description: null,
+      },
+    ]);
+    const sql = String(prisma.$queryRaw.mock.calls[0]?.[0]?.join?.(' ') ?? '');
+    expect(sql).toContain('l.city_name ILIKE');
+    expect(sql).not.toContain('description ILIKE');
+    expect(prisma.$queryRaw.mock.calls[0]?.[1]).toBe('%大%');
+  });
+
+  it('treats a blank name as not searching', async () => {
+    const { city, prisma } = service();
+    prisma.$queryRaw.mockResolvedValue([
+      exploreRow({ cityId: '532900', cityName: '大理', featured: true }),
+    ]);
+    const result = await city.listExploreCities('   ');
+    expect(result.featured.visible).toBe(true);
+    const sql = String(prisma.$queryRaw.mock.calls[0]?.[0]?.join?.(' ') ?? '');
+    expect(sql).not.toContain('ILIKE');
+  });
+
+  it('escapes % and _ so they are not LIKE wildcards', async () => {
+    const { city, prisma } = service();
+    prisma.$queryRaw.mockResolvedValue([]);
+    await city.listExploreCities('%_\\');
+    expect(prisma.$queryRaw.mock.calls[0]?.[1]).toBe('%\\%\\_\\\\%');
+  });
+
+  it('returns empty search results without featured', async () => {
+    const { city, prisma } = service();
+    prisma.$queryRaw.mockResolvedValue([]);
+    const result = await city.listExploreCities('北极');
+    expect(result.featured.visible).toBe(false);
+    expect(result.cities.visible).toBe(false);
+    expect(result.cities.items).toEqual([]);
+  });
+
+  it('rejects names longer than 40 characters', async () => {
+    const { city } = service();
+    await expect(city.listExploreCities('x'.repeat(41))).rejects.toMatchObject({
+      code: CommonErrorCode.VALIDATION_ERROR,
+    });
+  });
+});

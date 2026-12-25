@@ -8,10 +8,13 @@ import { pageArgs } from '../../common/pagination.js';
 import { detectIdCardImageType } from '../customer-profile/id-card-photo.util.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CityErrorCode } from './city.error.js';
+import { EXPLORE_CITIES_COPY as COPY } from './explore-cities.copy.js';
+import type { ExploreCitiesView, ExploreCityCard } from './explore-cities.types.js';
 import type { UpdateCityDto } from './dto/update-city.dto.js';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const CITY_ID_PATTERN = /^[0-9]{6}$/;
+const EXPLORE_CITY_NAME_MAX = 40;
 
 export interface CityView {
   cityId: string;
@@ -106,6 +109,39 @@ export class CityService {
     return this.getCity(cityId);
   }
 
+  async listExploreCities(name?: string): Promise<ExploreCitiesView> {
+    const keyword = this.normalizeExploreCityName(name);
+    const rows = await this.queryExploreCities(keyword);
+    const cards = rows.map(toExploreCityCard);
+    const searching = keyword !== undefined;
+    const featuredItems = searching
+      ? []
+      : cards.filter((_, index) => rows[index]?.featured === true);
+    const restItems = searching
+      ? cards
+      : cards.filter((_, index) => rows[index]?.featured !== true);
+    const hasAny = cards.length > 0;
+
+    return {
+      searchPlaceholder: COPY.searchPlaceholder,
+      featured: {
+        visible: !searching && featuredItems.length > 0,
+        title: COPY.featured.title,
+        lead: COPY.featured.lead,
+        en: COPY.featured.en,
+        season: COPY.featured.season,
+        find: COPY.featured.find,
+        items: featuredItems,
+      },
+      cities: {
+        visible: searching ? hasAny : hasAny || featuredItems.length > 0,
+        title: COPY.cities.title,
+        more: COPY.cities.more,
+        items: restItems,
+      },
+    };
+  }
+
   async listCityListings(
     cityId: string,
     query: { page?: number; pageSize?: number },
@@ -165,6 +201,65 @@ export class CityService {
     const key = `cities/${randomUUID()}${extension}`;
     await this.objectStorage.put(key, bytes, contentType);
     return { imageKey: this.objectStorage.publicUrl(key) };
+  }
+
+  private normalizeExploreCityName(name?: string): string | undefined {
+    if (name == null) return undefined;
+    if (typeof name !== 'string') {
+      throw new BusinessException(
+        CommonErrorCode.VALIDATION_ERROR,
+        '搜索关键词必须是字符串',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const trimmed = name.trim();
+    if (!trimmed) return undefined;
+    if (trimmed.length > EXPLORE_CITY_NAME_MAX) {
+      throw new BusinessException(
+        CommonErrorCode.VALIDATION_ERROR,
+        '搜索关键词不能超过 40 字',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    return trimmed;
+  }
+
+  private async queryExploreCities(keyword?: string): Promise<CityAggregateRow[]> {
+    if (keyword) {
+      const pattern = `%${escapeLikePattern(keyword)}%`;
+      return this.prisma.$queryRaw<CityAggregateRow[]>`
+        SELECT
+          l.city_id AS "cityId",
+          MAX(l.city_name) AS "cityName",
+          COUNT(*)::int AS "listingCount",
+          c.cover_image_key AS "coverImageKey",
+          c.description AS "description",
+          COALESCE(c.featured, false) AS "featured"
+        FROM home_listings l
+        LEFT JOIN cities c ON c.city_id = l.city_id
+        WHERE l.status = 'ONLINE'::"HomeListingStatus"
+          AND l.city_id IS NOT NULL
+          AND l.city_name ILIKE ${pattern} ESCAPE '\\'
+        GROUP BY l.city_id, c.cover_image_key, c.description, c.featured
+        ORDER BY COUNT(*) DESC, MAX(l.city_name) ASC
+      `;
+    }
+
+    return this.prisma.$queryRaw<CityAggregateRow[]>`
+      SELECT
+        l.city_id AS "cityId",
+        MAX(l.city_name) AS "cityName",
+        COUNT(*)::int AS "listingCount",
+        c.cover_image_key AS "coverImageKey",
+        c.description AS "description",
+        COALESCE(c.featured, false) AS "featured"
+      FROM home_listings l
+      LEFT JOIN cities c ON c.city_id = l.city_id
+      WHERE l.status = 'ONLINE'::"HomeListingStatus"
+        AND l.city_id IS NOT NULL
+      GROUP BY l.city_id, c.cover_image_key, c.description, c.featured
+      ORDER BY COUNT(*) DESC, MAX(l.city_name) ASC
+    `;
   }
 
   private async queryCityList(
@@ -323,4 +418,17 @@ export class CityService {
       HttpStatus.BAD_REQUEST,
     );
   }
+}
+
+function toExploreCityCard(row: CityAggregateRow): ExploreCityCard {
+  return {
+    cityId: row.cityId,
+    cityName: row.cityName,
+    coverImageKey: row.coverImageKey,
+    description: row.description,
+  };
+}
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
 }

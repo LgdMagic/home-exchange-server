@@ -47,6 +47,8 @@ export class AdminBootstrapService implements OnModuleInit {
             AdminMenu.LISTINGS,
             AdminMenu.SETTINGS,
             AdminMenu.HOME_FEED,
+            AdminMenu.CITIES,
+            AdminMenu.EXPLORE_FEED,
           ],
           isBootstrap: true,
         },

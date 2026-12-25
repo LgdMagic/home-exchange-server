@@ -15,5 +15,6 @@ import { HomeListingService } from './home-listing.service.js';
     AdminListingController,
   ],
   providers: [HomeListingService, AdminListingService, HomeListingPhotoStorage],
+  exports: [HomeListingPhotoStorage],
 })
 export class HomeListingModule {}
